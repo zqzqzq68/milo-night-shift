@@ -30,10 +30,31 @@ def choose_output() -> str:
     return os.path.join(local_dir, "entry.png")
 
 
+def check_picture(source: str) -> str:
+    """Return an error message, or '' when the picture fits the gate.
+
+    The gate takes a whole PNG or JPEG of at most 1 MiB at 1024x1024.
+    The shipped picture is a JPEG, so check its start-of-image marker
+    and its size before copying anything.
+    """
+    size = os.path.getsize(source)
+    if size == 0 or size > 1024 * 1024:
+        return f"picture is {size} bytes, outside 1..1048576"
+    with open(source, "rb") as fh:
+        head = fh.read(2)
+    if head != b"\xff\xd8":
+        return "picture does not start with the JPEG marker"
+    return ""
+
+
 def main() -> int:
     source = picture_path()
     if not os.path.isfile(source):
         print(f"missing picture: {source}", file=sys.stderr)
+        return 1
+    problem = check_picture(source)
+    if problem:
+        print(problem, file=sys.stderr)
         return 1
     destination = choose_output()
     shutil.copyfile(source, destination)
